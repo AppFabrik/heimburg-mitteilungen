@@ -86,3 +86,35 @@ grant insert, update, delete on public.important_notices to authenticated;
 revoke all on function public.rls_auto_enable() from public;
 revoke all on function public.rls_auto_enable() from anon;
 revoke all on function public.rls_auto_enable() from authenticated;
+
+
+-- Public image delivery with editor-only upload, replacement and deletion.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('mitteilungen-bilder','mitteilungen-bilder',true,10485760,array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public=true, file_size_limit=10485760, allowed_mime_types=array['image/jpeg','image/png','image/webp'];
+
+create policy "Public can view published media"
+on storage.objects for select to anon, authenticated
+using (bucket_id = 'mitteilungen-bilder');
+
+create policy "Editors can upload media"
+on storage.objects for insert to authenticated
+with check (bucket_id = 'mitteilungen-bilder' and exists (select 1 from public.admin_users a where a.user_id = (select auth.uid())));
+
+create policy "Editors can update media"
+on storage.objects for update to authenticated
+using (bucket_id = 'mitteilungen-bilder' and exists (select 1 from public.admin_users a where a.user_id = (select auth.uid())))
+with check (bucket_id = 'mitteilungen-bilder' and exists (select 1 from public.admin_users a where a.user_id = (select auth.uid())));
+
+create policy "Editors can delete media"
+on storage.objects for delete to authenticated
+using (bucket_id = 'mitteilungen-bilder' and exists (select 1 from public.admin_users a where a.user_id = (select auth.uid())));
+
+create or replace function public.set_updated_at()
+returns trigger language plpgsql set search_path = ''
+as $$ begin new.updated_at = now(); return new; end $$;
+revoke all on function public.set_updated_at() from public, anon, authenticated;
+drop trigger if exists news_posts_set_updated_at on public.news_posts;
+create trigger news_posts_set_updated_at before update on public.news_posts for each row execute function public.set_updated_at();
+drop trigger if exists important_notices_set_updated_at on public.important_notices;
+create trigger important_notices_set_updated_at before update on public.important_notices for each row execute function public.set_updated_at();
