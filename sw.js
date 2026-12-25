@@ -1,4 +1,4 @@
-const CACHE = 'heimburg-mitteilungen-v2'
+const CACHE = 'heimburg-mitteilungen-v3'
 const CORE = ['/heimburg-mitteilungen/', '/heimburg-mitteilungen/manifest.webmanifest', '/heimburg-mitteilungen/icons/icon.svg']
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)))
