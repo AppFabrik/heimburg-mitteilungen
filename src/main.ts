@@ -60,7 +60,7 @@ const publicHintsUrl='https://script.google.com/macros/s/AKfycbynG_0BVxze7sMqDCO
 function loadPublicHints():Promise<PublicHint[]>{
  return new Promise(resolve=>{
   const callback='receivePublicHints'
-  const w=window as Window&{[key:string]:unknown}
+  const w=window as unknown as Window&{[key:string]:unknown}
   const timer=window.setTimeout(()=>{delete w[callback];resolve([])},9000)
   w[callback]=(data:unknown)=>{
    window.clearTimeout(timer);delete w[callback]
