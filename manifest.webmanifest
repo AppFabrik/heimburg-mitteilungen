@@ -8,13 +8,13 @@
   "scope": "/heimburg-mitteilungen/",
   "display": "standalone",
   "background_color": "#f7f5ee",
-  "theme_color": "#244b3b",
+  "theme_color": "#07552d",
   "icons": [
     {
       "src": "/heimburg-mitteilungen/icons/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
