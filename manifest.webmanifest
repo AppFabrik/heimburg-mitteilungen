@@ -4,7 +4,7 @@
   "short_name": "Mitteilungen",
   "description": "Aktuelle Meldungen und wichtige Hinweise aus Heimburg.",
   "lang": "de-DE",
-  "start_url": "/heimburg-mitteilungen/",
+  "start_url": "/heimburg-mitteilungen/admin/",
   "scope": "/heimburg-mitteilungen/",
   "display": "standalone",
   "background_color": "#f7f5ee",
