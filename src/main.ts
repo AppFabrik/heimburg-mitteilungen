@@ -59,7 +59,7 @@ type PublicHint = {kategorie?:string;ort?:string;beschreibung?:string};
 const publicHintsUrl='https://script.google.com/macros/s/AKfycbynG_0BVxze7sMqDCOv8w7Vwrxnxu_wUrOhbkLuYayyYlvY01mMlsDS99NgW-xf4HkH/exec'
 function loadPublicHints():Promise<PublicHint[]>{
  return new Promise(resolve=>{
-  const callback='receiveHeimburgPublicHints'
+  const callback='receivePublicHints'
   const w=window as Window&{[key:string]:unknown}
   const timer=window.setTimeout(()=>{delete w[callback];resolve([])},9000)
   w[callback]=(data:unknown)=>{
@@ -79,8 +79,10 @@ async function embed(kind:'news'|'notice'){
  let q=supabase!.from(table).select('*').eq('status','published').order('published_at',{ascending:false})
  if(!news)q=q.or('expires_at.is.null,expires_at.gte.'+new Date().toISOString().slice(0,10)).order('priority',{ascending:true}).order('published_at',{ascending:false})
  const [r,external]=await Promise.all([q,news?Promise.resolve([] as PublicHint[]):loadPublicHints()])
- if(r.error){root.innerHTML='<p class="embed-error">Inhalte derzeit nicht verfügbar.</p>';return}
- const manual=(r.data||[]).map((x:Entry)=>{const photo=img(x.image_path);const meta='Manueller Hinweis'+(x.expires_at?' · gültig bis '+date(x.expires_at):'');return '<article class="public-card">'+(photo?'<img src="'+esc(photo)+'" alt="" loading="lazy">':'')+'<div class="public-body"><small>'+esc(meta)+'</small><h2>'+esc(x.title)+'</h2><button data-open="'+x.id+'" class="readmore">Ganzen Beitrag lesen →</button></div><dialog id="d-'+x.id+'"><button class="close" data-close="'+x.id+'">×</button>'+(photo?'<img src="'+esc(photo)+'" alt="">':'')+'<div class="dialogbody"><small>'+esc(meta)+'</small><h2>'+esc(x.title)+'</h2><div>'+esc(x.body).replace(/\n/g,'<br>')+'</div></div></dialog></article>'})
+ // Die Mängelmelder-Hinweise müssen auch dann erscheinen, wenn die optionale
+ // manuelle Supabase-Tabelle gerade nicht lesbar ist.
+ const manualRows=r.error?[]:(r.data||[])
+ const manual=manualRows.map((x:Entry)=>{const photo=img(x.image_path);const meta='Manueller Hinweis'+(x.expires_at?' · gültig bis '+date(x.expires_at):'');return '<article class="public-card">'+(photo?'<img src="'+esc(photo)+'" alt="" loading="lazy">':'')+'<div class="public-body"><small>'+esc(meta)+'</small><h2>'+esc(x.title)+'</h2><button data-open="'+x.id+'" class="readmore">Ganzen Beitrag lesen →</button></div><dialog id="d-'+x.id+'"><button class="close" data-close="'+x.id+'">×</button>'+(photo?'<img src="'+esc(photo)+'" alt="">':'')+'<div class="dialogbody"><small>'+esc(meta)+'</small><h2>'+esc(x.title)+'</h2><div>'+esc(x.body).replace(/\n/g,'<br>')+'</div></div></dialog></article>'})
  const publicCards=news?[]:external.map((x,i)=>'<article class="public-card public-hint"><div class="public-body"><small>Mängelmelder · öffentlicher Hinweis</small><h2>'+esc(x.kategorie||'Hinweis')+'</h2>'+(x.ort?'<p class="hint-place">📍 '+esc(x.ort)+'</p>':'')+'<p>'+esc(x.beschreibung)+'</p></div></article>')
  const cards=[...manual,...publicCards].join('')
  root.innerHTML='<main class="embed">'+(cards||'<div class="empty"><h2>'+(news?'Aktuell keine Meldungen':'Aktuell keine wichtigen Hinweise')+'</h2><p>Zurzeit liegen keine veröffentlichten Inhalte vor.</p></div>')+'</main>'
