@@ -22,6 +22,7 @@ create table if not exists public.important_notices (
   id uuid primary key default gen_random_uuid(),
   title text not null check (char_length(title) between 1 and 160),
   body text not null default '',
+  image_path text,
   priority smallint not null default 2 check (priority between 1 and 3),
   expires_at date,
   status text not null default 'draft' check (status in ('draft', 'published')),
