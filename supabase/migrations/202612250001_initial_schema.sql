@@ -118,3 +118,23 @@ drop trigger if exists news_posts_set_updated_at on public.news_posts;
 create trigger news_posts_set_updated_at before update on public.news_posts for each row execute function public.set_updated_at();
 drop trigger if exists important_notices_set_updated_at on public.important_notices;
 create trigger important_notices_set_updated_at before update on public.important_notices for each row execute function public.set_updated_at();
+
+
+-- Each self-registered account is an equal editor.
+-- The trigger is the only caller; its function lives outside exposed schemas.
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+create or replace function private.add_registered_editor()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  insert into public.admin_users (user_id) values (new.id)
+  on conflict (user_id) do nothing;
+  return new;
+end;
+$$;
+revoke all on function private.add_registered_editor() from public, anon, authenticated;
+drop trigger if exists on_auth_user_created_add_editor on auth.users;
+create trigger on_auth_user_created_add_editor
+after insert on auth.users
+for each row execute function private.add_registered_editor();
