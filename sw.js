@@ -1,4 +1,4 @@
-const CACHE = 'heimburg-mitteilungen-v5'
+const CACHE = 'heimburg-mitteilungen-v6'
 const CORE = ['/heimburg-mitteilungen/', '/heimburg-mitteilungen/manifest.webmanifest', '/heimburg-mitteilungen/icons/icon.svg', '/heimburg-mitteilungen/icons/icon-192.png', '/heimburg-mitteilungen/icons/icon-512.png']
 self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE))); self.skipWaiting() })
 self.addEventListener('activate', event => { event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('heimburg-mitteilungen-') && key !== CACHE).map(key => caches.delete(key))))); self.clients.claim() })
