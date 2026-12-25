@@ -12,7 +12,7 @@ function esc(v:unknown){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;'
 function date(v:string|null|undefined){return v?new Intl.DateTimeFormat('de-DE',{dateStyle:'medium'}).format(new Date(v)):''}
 function img(path:string|null|undefined){return path&&supabase?supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl:''}
 function say(t:string){const e=root.querySelector<HTMLElement>('#msg');if(e)e.textContent=t}
-function frame(html:string,title='Heimburg Mitteilungen'){root.innerHTML='<main class="app"><header><a class="brand" href="./"><b>H</b><span><strong>Heimburg</strong><small>Mitteilungen</small></span></a><span class="internal">Internes Redaktionswerkzeug</span></header>'+html+'<footer>Heimburg Mitteilungen</footer></main>';document.title=title}
+function frame(html:string,title='Heimburg Mitteilungen'){root.innerHTML='<main class="app"><header><a class="brand" href="./"><b>H</b><span><strong>Heimburg</strong><small>Mitteilungen</small></span></a><span class="internal">Internes Redaktionswerkzeug</span><button class="btn secondary install-app" id="installApp" type="button">App installieren</button></header>'+html+'<footer>Heimburg Mitteilungen</footer></main>';document.title=title}
 function welcome(){frame('<section class="welcome"><p class="eyebrow">INTERNES REDAKTIONSSYSTEM</p><h1>Mitteilungen für Heimburg</h1><p>Hier verwalten berechtigte Personen aktuelle Meldungen und wichtige Hinweise für die Homepage.</p><a class="btn" href="./admin/">Zum Redaktionsbereich</a><p class="muted small">Der Link wird nur an Personen weitergegeben, die mitarbeiten dürfen.</p></section>')}
 function auth(signup=false){
  frame('<section class="auth"><div class="card"><b class="mark">H</b><p class="eyebrow">INTERNER ZUGANG</p><h1>'+(signup?'Konto erstellen':'Willkommen zurück')+'</h1><p>'+(signup?'Erstelle deinen persönlichen Zugang. Er muss anschließend freigeschaltet werden.':'Melde dich an, um Mitteilungen zu verwalten.')+'</p><form id="auth"><label>E-Mail-Adresse<input name="email" type="email" autocomplete="username" required></label><label>Passwort<input name="password" type="password" minlength="8" autocomplete="'+(signup?'new-password':'current-password')+'" required></label>'+(signup?'':'<label class="remember"><input id="remember" type="checkbox" checked> Angemeldet bleiben</label>')+'<button class="btn">'+(signup?'Registrieren':'Anmelden')+'</button><p id="authmsg" class="error"></p></form><p class="small">'+(signup?'Schon registriert? <a href="./admin/">Anmelden</a>':'Noch kein Zugang? <a href="./admin/?register=1">Konto erstellen</a>')+'</p></div></section>')
@@ -97,4 +97,38 @@ else if(location.pathname.includes('/embed/notices')||location.pathname.includes
 else if(location.pathname.includes('/admin'))void admin()
 else welcome()
 if(supabase)supabase.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){user=null;if(location.pathname.includes('/admin'))auth()}if(event==='TOKEN_REFRESHED'&&session)user=session.user})
-if('serviceWorker'in navigator&&import.meta.env.PROD)window.addEventListener('load',()=>{void navigator.serviceWorker.register('./sw.js?v=8')})
+let installPromptEvent: any = null;
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || (window.navigator as Navigator & {standalone?: boolean}).standalone === true;
+window.addEventListener('beforeinstallprompt', (event: Event) => {
+ event.preventDefault();
+ installPromptEvent = event as Event & {prompt:()=>Promise<void>;userChoice:Promise<{outcome:string}>};
+ const button = document.querySelector<HTMLButtonElement>('#installApp');
+ if (button) button.hidden = false;
+});
+window.addEventListener('appinstalled', () => {
+ installPromptEvent = null;
+ const button = document.querySelector<HTMLButtonElement>('#installApp');
+ if (button) button.hidden = true;
+});
+document.addEventListener('click', async (event) => {
+ const target = event.target as HTMLElement;
+ const button = target.closest<HTMLButtonElement>('#installApp');
+ if (!button) return;
+ if (installPromptEvent) {
+  await installPromptEvent.prompt();
+  const choice = await installPromptEvent.userChoice;
+  installPromptEvent = null;
+  if (choice.outcome === 'accepted') button.hidden = true;
+  return;
+ }
+ if (window.top !== window.self) {
+  window.open('https://appfabrik.github.io/heimburg-mitteilungen/', '_blank', 'noopener');
+  return;
+ }
+ alert('Bitte im Browsermenü „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.');
+});
+if (isStandalone) {
+ const hideInstallButton = () => { const button = document.querySelector<HTMLButtonElement>('#installApp'); if (button) button.hidden = true; };
+ window.addEventListener('DOMContentLoaded', hideInstallButton);
+}
+if('serviceWorker'in navigator&&import.meta.env.PROD)window.addEventListener('load',()=>{void navigator.serviceWorker.register('./sw.js?v=9',{scope:'./'}).catch(err=>console.warn('Service Worker:',err))})
