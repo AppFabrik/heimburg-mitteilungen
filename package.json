@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && mkdir -p dist/icons && cp manifest.json dist/manifest.json && cp -R icons/. dist/icons/ && cp sw.js dist/sw.js && cp dist/index.html dist/404.html",
+    "build": "tsc -b && vite build && mkdir -p dist/icons && cp manifest.json dist/manifest.json && cp -R icons/. dist/icons/ && cp icons/icon-192.png dist/icon-192.png && cp icons/icon-512.png dist/icon-512.png && cp icons/icon.svg dist/icon.svg && cp icons/icon-192.png dist/apple-touch-icon.png && cp sw.js dist/sw.js && cp dist/index.html dist/404.html",
     "preview": "vite preview"
   },
   "dependencies": {
