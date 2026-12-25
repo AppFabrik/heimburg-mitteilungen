@@ -1,86 +1,75 @@
 import './style.css'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+import type { User } from '@supabase/supabase-js'
 
-const root = document.querySelector<HTMLDivElement>('#app')!
-
-function escapeHtml(value: string) {
-  return value.replace(/[&<>"']/g, (char) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[char]!)
+type Entry = {id:string;title:string;teaser?:string;body:string;image_path?:string|null;priority?:number;expires_at?:string|null;status:'draft'|'published';published_at:string|null;created_at:string}
+const root=document.querySelector<HTMLDivElement>('#app')!
+const bucket='mitteilungen-bilder'
+let user:User|null=null
+let kind:'news'|'notice'='news'
+let editing:string|null=null
+function esc(v:unknown){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))}
+function date(v:string|null|undefined){return v?new Intl.DateTimeFormat('de-DE',{dateStyle:'medium'}).format(new Date(v)):''}
+function img(path:string|null|undefined){return path&&supabase?supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl:''}
+function say(t:string){const e=root.querySelector<HTMLElement>('#msg');if(e)e.textContent=t}
+function frame(html:string,title='Heimburg Mitteilungen'){root.innerHTML='<main class="app"><header><a class="brand" href="./"><b>H</b><span><strong>Heimburg</strong><small>Mitteilungen</small></span></a><span class="internal">Internes Redaktionswerkzeug</span></header>'+html+'<footer>Heimburg Mitteilungen</footer></main>';document.title=title}
+function welcome(){frame('<section class="welcome"><p class="eyebrow">INTERNES REDAKTIONSSYSTEM</p><h1>Mitteilungen für Heimburg</h1><p>Hier verwalten berechtigte Personen aktuelle Meldungen und wichtige Hinweise für die Homepage.</p><a class="btn" href="./admin/">Zum Redaktionsbereich</a><p class="muted small">Der Link wird nur an Personen weitergegeben, die mitarbeiten dürfen.</p></section>')}
+function auth(signup=false){
+ frame('<section class="auth"><div class="card"><b class="mark">H</b><p class="eyebrow">INTERNER ZUGANG</p><h1>'+(signup?'Konto erstellen':'Willkommen zurück')+'</h1><p>'+(signup?'Erstelle deinen persönlichen Zugang. Er muss anschließend freigeschaltet werden.':'Melde dich an, um Mitteilungen zu verwalten.')+'</p><form id="auth"><label>E-Mail-Adresse<input name="email" type="email" autocomplete="username" required></label><label>Passwort<input name="password" type="password" minlength="8" autocomplete="'+(signup?'new-password':'current-password')+'" required></label>'+(signup?'':'<label class="remember"><input id="remember" type="checkbox" checked> Angemeldet bleiben</label>')+'<button class="btn">'+(signup?'Registrieren':'Anmelden')+'</button><p id="authmsg" class="error"></p></form><p class="small">'+(signup?'Schon registriert? <a href="./admin/">Anmelden</a>':'Noch kein Zugang? <a href="./admin/?register=1">Konto erstellen</a>')+'</p></div></section>')
+ root.querySelector<HTMLFormElement>('#auth')!.onsubmit=async e=>{e.preventDefault();if(!supabase)return;const d=new FormData(e.currentTarget as HTMLFormElement);const email=String(d.get('email')).trim(),password=String(d.get('password'));const out=root.querySelector<HTMLElement>('#authmsg')!;out.textContent='Einen Moment …';if(signup){const r=await supabase.auth.signUp({email,password});out.textContent=r.error?'Registrierung nicht möglich: '+r.error.message:'Konto erstellt. Bitte lass deinen Zugang durch die Projektverwaltung freischalten.';return}const r=await supabase.auth.signInWithPassword({email,password});if(r.error){out.textContent='Anmeldung nicht möglich. Bitte Zugangsdaten prüfen.';return}await admin()}
 }
-
-function renderSetup() {
-  root.innerHTML = `
-    <main class="shell">
-      <header class="topbar"><div class="brand-mark">H</div><div><strong>Heimburg</strong><span>Mitteilungen</span></div></header>
-      <section class="welcome">
-        <p class="eyebrow">GUT INFORMIERT IN HEIMBURG</p>
-        <h1>Was gibt es Neues?</h1>
-        <p class="lead">Hier erscheinen künftig aktuelle Meldungen und wichtige Hinweise aus unserem Ort.</p>
-        <div class="setup-note"><strong>Die Einrichtung läuft.</strong><p>Die Verbindung zu Supabase wird vorbereitet. Sobald die geschützten Zugangsdaten hinterlegt sind, können die Inhalte geladen werden.</p></div>
-      </section>
-      <section class="columns">
-        <article class="panel"><div class="panel-icon">✦</div><h2>Aktuelle Meldungen</h2><p>Neuigkeiten, Informationen und Berichte aus Heimburg.</p><p class="empty">Aktuell sind noch keine Meldungen veröffentlicht.</p></article>
-        <article class="panel"><div class="panel-icon">!</div><h2>Wichtige Hinweise</h2><p>Dringende Informationen mit besonderer Priorität und zeitlicher Gültigkeit.</p><p class="empty">Aktuell liegen keine wichtigen Hinweise vor.</p></article>
-      </section>
-      <footer>Heimburg Mitteilungen · Ein Angebot für Heimburg</footer>
-    </main>`
+async function permitted(u:User){const r=await supabase!.from('admin_users').select('user_id').eq('user_id',u.id).maybeSingle();return !!r.data&&!r.error}
+async function admin(){
+ if(!supabase){welcome();return}
+ const s=await supabase.auth.getSession();if(!s.data.session){auth(new URLSearchParams(location.search).has('register'));return}
+ user=s.data.session.user
+ if(!await permitted(user)){frame('<section class="auth"><div class="card"><h1>Zugang wird freigeschaltet</h1><p>Dein Konto wurde angelegt. Bitte lass es von der Projektverwaltung freischalten.</p><button id="logout" class="btn secondary">Abmelden</button></div></section>');root.querySelector('#logout')!.addEventListener('click',async()=>{await supabase!.auth.signOut();auth()});return}
+ await load()
 }
-
-async function renderAdmin() {
-  if (!supabase) return renderSetup()
-  const { data: { session } } = await supabase.auth.getSession()
-  if (!session) {
-    root.innerHTML = `
-      <main class="auth-shell">
-        <a class="back-link" href="./">← Zur öffentlichen Übersicht</a>
-        <section class="auth-card">
-          <div class="brand-mark large">H</div><p class="eyebrow">GESCHÜTZTER BEREICH</p>
-          <h1>Administration</h1><p class="lead">Bitte melde dich mit deinem freigeschalteten Administrationskonto an.</p>
-          <form id="login-form">
-            <label for="email">E-Mail-Adresse</label><input id="email" name="email" type="email" autocomplete="username" required />
-            <label for="password">Passwort</label><input id="password" name="password" type="password" autocomplete="current-password" required />
-            <button type="submit">Anmelden</button><p class="form-message" id="message" role="status"></p>
-          </form>
-        </section>
-      </main>`
-    root.querySelector<HTMLFormElement>('#login-form')!.addEventListener('submit', async (event) => {
-      event.preventDefault()
-      const form = event.currentTarget as HTMLFormElement
-      const data = new FormData(form)
-      const message = root.querySelector<HTMLElement>('#message')!
-      const { error } = await supabase!.auth.signInWithPassword({
-        email: String(data.get('email')).trim(),
-        password: String(data.get('password')),
-      })
-      if (error) message.textContent = 'Anmeldung nicht möglich. Bitte Zugangsdaten prüfen.'
-      else await renderAdmin()
-    })
-    return
-  }
-
-  root.innerHTML = `
-    <main class="auth-shell"><section class="auth-card wide">
-      <p class="eyebrow">HEIMBURG MITTEILUNGEN</p><h1>Administrationsbereich</h1>
-      <p class="lead">Du bist angemeldet als <strong>${escapeHtml(session.user.email ?? '')}</strong>.</p>
-      <div class="setup-note"><strong>Der geschützte Zugang ist vorbereitet.</strong><p>Als Nächstes werden die Admin-Berechtigung in der Datenbank und die Verwaltungsfunktionen eingerichtet. Eine Anmeldung allein verleiht noch keine Schreibrechte.</p></div>
-      <button id="logout" class="secondary">Abmelden</button>
-    </section></main>`
-  root.querySelector<HTMLButtonElement>('#logout')!.addEventListener('click', async () => {
-    await supabase!.auth.signOut()
-    await renderAdmin()
-  })
+async function load(){
+ const [n,h]=await Promise.all([supabase!.from('news_posts').select('*').order('created_at',{ascending:false}),supabase!.from('important_notices').select('*').order('created_at',{ascending:false})])
+ if(n.error||h.error){frame('<p class="error">Inhalte konnten nicht geladen werden. Bitte Verbindung prüfen.</p>');return}
+ dashboard((n.data||[]) as Entry[],(h.data||[]) as Entry[])
 }
-
-if (location.pathname.endsWith('/admin') || location.pathname.endsWith('/admin/')) {
-  if (!isSupabaseConfigured) renderSetup()
-  else void renderAdmin()
-} else {
-  renderSetup()
+function dashboard(news:Entry[],notices:Entry[]){
+ const rows=kind==='news'?news:notices
+ const items=rows.map(x=>'<article class="entry"><div><span class="status '+x.status+'">'+(x.status==='published'?'Veröffentlicht':'Entwurf')+'</span><span class="muted small">'+(kind==='news'?'':'Priorität '+x.priority+' · '+(x.expires_at?'bis '+date(x.expires_at):'ohne Ablaufdatum'))+'</span><h3>'+esc(x.title)+'</h3><p>'+esc(kind==='news'?x.teaser:x.body)+'</p></div><div class="actions"><button data-edit="'+x.id+'" class="btn secondary smallbtn">Bearbeiten</button><button data-toggle="'+x.id+'" data-status="'+x.status+'" class="btn smallbtn">'+(x.status==='published'?'Zurückziehen':'Freigeben')+'</button><button data-delete="'+x.id+'" class="btn danger smallbtn">Löschen</button></div></article>').join('')
+ frame('<section class="dashhead"><div><p class="eyebrow">REDAKTIONSBEREICH</p><h1>Guten Tag!</h1><p>Angemeldet als <b>'+esc(user?.email)+'</b>. Alle freigeschalteten Personen haben dieselben Rechte.</p></div><button id="logout" class="btn secondary">Abmelden</button></section><p id="msg" class="error"></p><nav class="tabs"><button data-kind="news" class="'+(kind==='news'?'active':'')+'">Aktuelle Meldungen ('+news.length+')</button><button data-kind="notice" class="'+(kind==='notice'?'active':'')+'">Wichtige Hinweise ('+notices.length+')</button></nav><section class="workspace"><div><div class="sectionhead"><h2>'+(kind==='news'?'Aktuelle Meldungen':'Wichtige Hinweise')+'</h2><button id="new" class="btn">+ Neu erstellen</button></div><div class="entries">'+(items||'<div class="empty">Noch keine Einträge vorhanden.</div>')+'</div></div><aside id="editor" class="editor"><h2>Inhalt verwalten</h2><p>Neuen Eintrag erstellen oder einen bestehenden Eintrag bearbeiten.</p></aside></section>','Redaktion · Heimburg')
+ root.querySelector('#logout')!.addEventListener('click',async()=>{await supabase!.auth.signOut();user=null;auth()})
+ root.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach(b=>b.onclick=()=>{kind=b.dataset.kind as 'news'|'notice';dashboard(news,notices)})
+ root.querySelector('#new')!.addEventListener('click',()=>edit(null))
+ rows.forEach(x=>{root.querySelector('[data-edit="'+x.id+'"]')?.addEventListener('click',()=>edit(x));root.querySelector('[data-delete="'+x.id+'"]')?.addEventListener('click',async()=>{if(!confirm('Eintrag endgültig löschen?'))return;const r=await supabase!.from(kind==='news'?'news_posts':'important_notices').delete().eq('id',x.id);if(r.error)say(r.error.message);else await load()});root.querySelector('[data-toggle="'+x.id+'"]')?.addEventListener('click',async()=>{const status=x.status==='published'?'draft':'published';const r=await supabase!.from(kind==='news'?'news_posts':'important_notices').update({status,published_at:status==='published'?new Date().toISOString():null}).eq('id',x.id);if(r.error)say(r.error.message);else await load()})})
 }
-
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('/heimburg-mitteilungen/sw.js')
-  })
+function edit(x:Entry|null){
+ editing=x?.id||null
+ const news=kind==='news'
+ const aside=root.querySelector<HTMLElement>('#editor')!
+ aside.innerHTML='<h2>'+(news?'Aktuelle Meldung':'Wichtiger Hinweis')+'</h2><form id="entryform"><label>Überschrift<input name="title" maxlength="160" required value="'+esc(x?.title)+'"></label>'+(news?'<label>Kurzer Anreißer<textarea name="teaser" maxlength="280" rows="2">'+esc(x?.teaser)+'</textarea></label>':'')+'<label>Vollständiger Text<textarea name="body" rows="7" required>'+esc(x?.body)+'</textarea></label>'+(news?'<label>Beitragsbild (JPG, PNG, WebP)<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label><label class="remember"><input id="remove" type="checkbox"> Vorhandenes Bild entfernen</label>':'<label>Priorität<select name="priority"><option value="1" '+(x?.priority===1?'selected':'')+'>Hoch</option><option value="2" '+(!x||x.priority===2?'selected':'')+'>Normal</option><option value="3" '+(x?.priority===3?'selected':'')+'>Niedrig</option></select></label><label>Gültig bis (optional)<input name="expires" type="date" value="'+esc(x?.expires_at)+'"></label>')+'<div class="actions"><button type="button" id="draft" class="btn secondary">Entwurf speichern</button><button class="btn">Veröffentlichen</button></div><p id="editmsg" class="error"></p></form>'
+ const form=aside.querySelector<HTMLFormElement>('#entryform')!
+ const save=async(publish:boolean)=>{if(!form.reportValidity())return;const d=new FormData(form);const out=aside.querySelector<HTMLElement>('#editmsg')!;out.textContent='Speichert …';let path=(x as Entry&{image_path?:string|null}|null)?.image_path||null;if(news){if(aside.querySelector<HTMLInputElement>('#remove')?.checked&&path){await supabase!.storage.from(bucket).remove([path]);path=null}const file=aside.querySelector<HTMLInputElement>('#photo')?.files?.[0];if(file){if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024){out.textContent='Bitte JPG, PNG oder WebP bis maximal 10 MB auswählen.';return}const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';const next=crypto.randomUUID()+'.'+ext;const up=await supabase!.storage.from(bucket).upload(next,file,{contentType:file.type});if(up.error){out.textContent='Bild-Upload fehlgeschlagen: '+up.error.message;return}if(path)await supabase!.storage.from(bucket).remove([path]);path=next}}
+ const common={title:String(d.get('title')).trim(),body:String(d.get('body')).trim(),status:publish?'published':'draft',published_at:publish?new Date().toISOString():null,created_by:user?.id}
+ const payload=news?{...common,teaser:String(d.get('teaser')||'').trim(),image_path:path}:{...common,priority:Number(d.get('priority')||2),expires_at:String(d.get('expires')||'')||null}
+ const table=news?'news_posts':'important_notices';const r=editing?await supabase!.from(table).update(payload).eq('id',editing):await supabase!.from(table).insert(payload)
+ if(r.error){out.textContent='Speichern fehlgeschlagen: '+r.error.message;return}await load()
+ }
+ aside.querySelector('#draft')!.addEventListener('click',()=>void save(false))
+ form.onsubmit=e=>{e.preventDefault();void save(true)}
 }
+async function embed(kind:'news'|'notice'){
+ const news=kind==='news',table=news?'news_posts':'important_notices'
+ let q=supabase!.from(table).select('*').eq('status','published').order('published_at',{ascending:false})
+ if(!news)q=q.or('expires_at.is.null,expires_at.gte.'+new Date().toISOString().slice(0,10)).order('priority',{ascending:true})
+ const r=await q
+ if(r.error){root.innerHTML='<p class="embed-error">Inhalte derzeit nicht verfügbar.</p>';return}
+ const cards=(r.data||[]).map((x:Entry)=>{const photo=news?img(x.image_path):'';const meta=news?date(x.published_at):'Wichtiger Hinweis'+(x.expires_at?' · gültig bis '+date(x.expires_at):'');return '<article class="public-card">'+(photo?'<img src="'+esc(photo)+'" alt="" loading="lazy">':'')+'<div class="public-body"><small>'+esc(meta)+'</small><h2>'+esc(x.title)+'</h2>'+(news&&x.teaser?'<p>'+esc(x.teaser)+'</p>':'')+'<button data-open="'+x.id+'" class="readmore">Ganzen Beitrag lesen →</button></div><dialog id="d-'+x.id+'"><button class="close" data-close="'+x.id+'">×</button>'+(photo?'<img src="'+esc(photo)+'" alt="">':'')+'<div class="dialogbody"><small>'+esc(meta)+'</small><h2>'+esc(x.title)+'</h2><div>'+esc(x.body).replace(/\n/g,'<br>')+'</div></div></dialog></article>'}).join('')
+ root.innerHTML='<main class="embed">'+(cards||'<div class="empty"><h2>'+(news?'Aktuell keine Meldungen':'Aktuell keine wichtigen Hinweise')+'</h2><p>Zurzeit liegen keine veröffentlichten Inhalte vor.</p></div>')+'</main>'
+ root.querySelectorAll<HTMLButtonElement>('[data-open]').forEach(b=>b.onclick=()=>root.querySelector<HTMLDialogElement>('#d-'+b.dataset.open)?.showModal())
+ root.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(b=>b.onclick=()=>root.querySelector<HTMLDialogElement>('#d-'+b.dataset.close)?.close())
+}
+if(!isSupabaseConfigured){frame('<section class="welcome"><h1>Einrichtung noch nicht abgeschlossen</h1><p>Datenbankverbindung fehlt.</p></section>')}
+else if(location.pathname.includes('/embed/news'))void embed('news')
+else if(location.pathname.includes('/embed/notices'))void embed('notice')
+else if(location.pathname.includes('/admin'))void admin()
+else welcome()
+if(supabase)supabase.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){user=null;if(location.pathname.includes('/admin'))auth()}if(event==='TOKEN_REFRESHED'&&session)user=session.user})
+if('serviceWorker'in navigator&&import.meta.env.PROD)window.addEventListener('load',()=>{void navigator.serviceWorker.register('/heimburg-mitteilungen/sw.js')})
