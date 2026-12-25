@@ -55,20 +55,42 @@ function edit(x:Entry|null){
  aside.querySelector('#draft')!.addEventListener('click',()=>void save(false))
  form.onsubmit=e=>{e.preventDefault();void save(true)}
 }
+type PublicHint = {kategorie?:string;ort?:string;beschreibung?:string};
+const publicHintsUrl='https://script.google.com/macros/s/AKfycbynG_0BVxze7sMqDCOv8w7Vwrxnxu_wUrOhbkLuYayyYlvY01mMlsDS99NgW-xf4HkH/exec'
+function loadPublicHints():Promise<PublicHint[]>{
+ return new Promise(resolve=>{
+  const callback='receiveHeimburgPublicHints'
+  const w=window as Window&{[key:string]:unknown}
+  const timer=window.setTimeout(()=>{delete w[callback];resolve([])},9000)
+  w[callback]=(data:unknown)=>{
+   window.clearTimeout(timer);delete w[callback]
+   const items=(data as {items?:unknown[]}|null)?.items
+   resolve(Array.isArray(items)?items.map(v=>{const x=(v&&typeof v==='object'?v:{}) as Record<string,unknown>;return {kategorie:String(x.kategorie??''),ort:String(x.ort??''),beschreibung:String(x.beschreibung??'')}}).filter(x=>x.beschreibung.trim()):[])
+  }
+  const script=document.createElement('script')
+  script.src=publicHintsUrl+'?callback='+callback+'&_='+Date.now()
+  script.onerror=()=>{window.clearTimeout(timer);delete w[callback];resolve([])}
+  document.head.appendChild(script)
+  window.setTimeout(()=>script.remove(),10000)
+ })
+}
 async function embed(kind:'news'|'notice'){
  const news=kind==='news',table=news?'news_posts':'important_notices'
  let q=supabase!.from(table).select('*').eq('status','published').order('published_at',{ascending:false})
  if(!news)q=q.or('expires_at.is.null,expires_at.gte.'+new Date().toISOString().slice(0,10)).order('priority',{ascending:true}).order('published_at',{ascending:false})
- const r=await q
+ const [r,external]=await Promise.all([q,news?Promise.resolve([] as PublicHint[]):loadPublicHints()])
  if(r.error){root.innerHTML='<p class="embed-error">Inhalte derzeit nicht verfügbar.</p>';return}
- const cards=(r.data||[]).map((x:Entry)=>{const photo=img(x.image_path);const meta=news?date(x.published_at):'Wichtiger Hinweis'+(x.expires_at?' · gültig bis '+date(x.expires_at):'');return '<article class="public-card">'+(photo?'<img src="'+esc(photo)+'" alt="" loading="lazy">':'')+'<div class="public-body"><small>'+esc(meta)+'</small><h2>'+esc(x.title)+'</h2>'+(news&&x.teaser?'<p>'+esc(x.teaser)+'</p>':'')+'<button data-open="'+x.id+'" class="readmore">Ganzen Beitrag lesen →</button></div><dialog id="d-'+x.id+'"><button class="close" data-close="'+x.id+'">×</button>'+(photo?'<img src="'+esc(photo)+'" alt="">':'')+'<div class="dialogbody"><small>'+esc(meta)+'</small><h2>'+esc(x.title)+'</h2><div>'+esc(x.body).replace(/\n/g,'<br>')+'</div></div></dialog></article>'}).join('')
+ const manual=(r.data||[]).map((x:Entry)=>{const photo=img(x.image_path);const meta='Manueller Hinweis'+(x.expires_at?' · gültig bis '+date(x.expires_at):'');return '<article class="public-card">'+(photo?'<img src="'+esc(photo)+'" alt="" loading="lazy">':'')+'<div class="public-body"><small>'+esc(meta)+'</small><h2>'+esc(x.title)+'</h2><button data-open="'+x.id+'" class="readmore">Ganzen Beitrag lesen →</button></div><dialog id="d-'+x.id+'"><button class="close" data-close="'+x.id+'">×</button>'+(photo?'<img src="'+esc(photo)+'" alt="">':'')+'<div class="dialogbody"><small>'+esc(meta)+'</small><h2>'+esc(x.title)+'</h2><div>'+esc(x.body).replace(/\n/g,'<br>')+'</div></div></dialog></article>'})
+ const publicCards=news?[]:external.map((x,i)=>'<article class="public-card public-hint"><div class="public-body"><small>Mängelmelder · öffentlicher Hinweis</small><h2>'+esc(x.kategorie||'Hinweis')+'</h2>'+(x.ort?'<p class="hint-place">📍 '+esc(x.ort)+'</p>':'')+'<p>'+esc(x.beschreibung)+'</p></div></article>')
+ const cards=[...manual,...publicCards].join('')
  root.innerHTML='<main class="embed">'+(cards||'<div class="empty"><h2>'+(news?'Aktuell keine Meldungen':'Aktuell keine wichtigen Hinweise')+'</h2><p>Zurzeit liegen keine veröffentlichten Inhalte vor.</p></div>')+'</main>'
  root.querySelectorAll<HTMLButtonElement>('[data-open]').forEach(b=>b.onclick=()=>root.querySelector<HTMLDialogElement>('#d-'+b.dataset.open)?.showModal())
  root.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(b=>b.onclick=()=>root.querySelector<HTMLDialogElement>('#d-'+b.dataset.close)?.close())
+ if(!news&&external.length===0){const note=document.createElement('p');note.className='external-note';note.textContent='Öffentliche Hinweise aus dem Mängelmelder konnten gerade nicht geladen werden.';root.querySelector('.embed')?.append(note)}
 }
 if(!isSupabaseConfigured){frame('<section class="welcome"><h1>Einrichtung noch nicht abgeschlossen</h1><p>Datenbankverbindung fehlt.</p></section>')}
 else if(location.pathname.includes('/embed/news'))void embed('news')
-else if(location.pathname.includes('/embed/notices'))void embed('notice')
+else if(location.pathname.includes('/embed/notices')||location.pathname.includes('/embed/important'))void embed('notice')
 else if(location.pathname.includes('/admin'))void admin()
 else welcome()
 if(supabase)supabase.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){user=null;if(location.pathname.includes('/admin'))auth()}if(event==='TOKEN_REFRESHED'&&session)user=session.user})
