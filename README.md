@@ -41,3 +41,23 @@ Sobald das App-Grundgerüst ergänzt ist:
 4. Entwicklungsserver starten.
 
 Es werden keine echten Schlüssel oder Passwörter in diesem Repository gespeichert.
+
+## Jimdo-Einbettung
+
+Die drei separaten Mitteilungs-/Hinweisbereiche werden als unabhängige Iframes eingebunden:
+
+```html
+<iframe src="https://appfabrik.github.io/heimburg-mitteilungen/embed/news/"
+        title="Aktuelle Meldungen aus Heimburg" loading="lazy"
+        style="width:100%;height:520px;border:0;"></iframe>
+
+<iframe src="https://appfabrik.github.io/heimburg-mitteilungen/embed/notices/"
+        title="Wichtige Hinweise aus Heimburg" loading="lazy"
+        style="width:100%;height:420px;border:0;"></iframe>
+
+<iframe src="https://appfabrik.github.io/mangelmelder/public-hinweise.html"
+        title="Öffentliche Hinweise aus dem Mängelmelder" loading="lazy"
+        style="width:100%;height:520px;border:0;"></iframe>
+```
+
+Der bereits bestehende Veranstaltungs-Iframe bleibt unverändert. Die Höhen können im Jimdo-HTML-Element an die tatsächliche Zahl der Einträge angepasst werden.
