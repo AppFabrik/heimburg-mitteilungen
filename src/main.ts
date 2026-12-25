@@ -131,4 +131,4 @@ if (isStandalone) {
  const hideInstallButton = () => { const button = document.querySelector<HTMLButtonElement>('#installApp'); if (button) button.hidden = true; };
  window.addEventListener('DOMContentLoaded', hideInstallButton);
 }
-if('serviceWorker'in navigator&&import.meta.env.PROD)window.addEventListener('load',()=>{void navigator.serviceWorker.register('./sw.js?v=9',{scope:'./'}).catch(err=>console.warn('Service Worker:',err))})
+if('serviceWorker'in navigator&&import.meta.env.PROD){void navigator.serviceWorker.register('/heimburg-mitteilungen/sw.js?v=10',{scope:'/heimburg-mitteilungen/'}).then(reg=>console.info('Heimburg Mitteilungen PWA bereit:',reg.scope)).catch(err=>console.error('PWA-Service-Worker konnte nicht registriert werden:',err))}
