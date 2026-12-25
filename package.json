@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && mkdir -p dist/icons && cp manifest.webmanifest dist/manifest.webmanifest && cp -R icons/. dist/icons/ && cp dist/index.html dist/404.html",
+    "build": "tsc -b && vite build && mkdir -p dist/icons && cp manifest.webmanifest dist/manifest.webmanifest && cp -R icons/. dist/icons/ && cp sw.js dist/sw.js && cp dist/index.html dist/404.html",
     "preview": "vite preview"
   },
   "dependencies": {
