@@ -1,0 +1,20 @@
+{
+  "id": "/heimburg-mitteilungen/",
+  "name": "Heimburg Mitteilungen",
+  "short_name": "Mitteilungen",
+  "description": "Aktuelle Meldungen und wichtige Hinweise aus Heimburg.",
+  "lang": "de-DE",
+  "start_url": "/heimburg-mitteilungen/",
+  "scope": "/heimburg-mitteilungen/",
+  "display": "standalone",
+  "background_color": "#f7f5ee",
+  "theme_color": "#244b3b",
+  "icons": [
+    {
+      "src": "/heimburg-mitteilungen/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
