@@ -97,4 +97,4 @@ else if(location.pathname.includes('/embed/notices')||location.pathname.includes
 else if(location.pathname.includes('/admin'))void admin()
 else welcome()
 if(supabase)supabase.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){user=null;if(location.pathname.includes('/admin'))auth()}if(event==='TOKEN_REFRESHED'&&session)user=session.user})
-if('serviceWorker'in navigator&&import.meta.env.PROD)window.addEventListener('load',()=>{void navigator.serviceWorker.register('/heimburg-mitteilungen/sw.js')})
+if('serviceWorker'in navigator&&import.meta.env.PROD)window.addEventListener('load',()=>{void navigator.serviceWorker.register('./sw.js?v=7')})
