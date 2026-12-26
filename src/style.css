@@ -17,3 +17,13 @@ body{min-width:0}
 .empty{width:100%;max-width:100%;padding:22px 14px;margin:0}
 .external-note{overflow-wrap:anywhere}
 @media(max-width:520px){.embed-scroll{padding:9px 8px 12px}.public-card{display:flex}.public-card>img{width:82px;height:100%;min-height:90px;max-width:28%}.public-body,.public-hint .public-body{padding:10px 11px}.public-body h2{font-size:16px}.public-body p{font-size:12px;line-height:1.45}}
+
+/* Redaktion Mängelmeldungen */
+.source-box{background:#f4f6f1;border:1px solid #dfe6dc;border-radius:10px;padding:12px;font-size:12px;line-height:1.55;color:#46564b;overflow-wrap:anywhere}
+.source-box p{margin:7px 0}
+.editor hr{width:100%;border:0;border-top:1px solid #e8e5da;margin:8px 0}
+.editor h3{font:500 18px Georgia;color:#244b3b;margin:4px 0}
+.editor textarea{resize:vertical;min-height:64px}
+.editor select{background:#fff}
+.entry .status{display:inline-block}
+@media(max-width:600px){.tabs{overflow-x:auto}.tabs button{white-space:nowrap;flex:0 0 auto}.source-box{font-size:11px}}
