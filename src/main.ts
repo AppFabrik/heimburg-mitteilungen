@@ -55,7 +55,7 @@ async function editMangel(x:any){
  aside.querySelector('#addNote')!.addEventListener('click',async()=>{const v=aside.querySelector<HTMLTextAreaElement>('#newNote')!.value.trim();if(v){const r=await supabase!.from('mangelmeldung_internal_notes').insert({editorial_id:x.id,note:v,created_by:user?.id});if(!r.error)await editMangel(x);else aside.querySelector('#editmsg')!.textContent=r.error.message}});
  aside.querySelector('#addUpdate')!.addEventListener('click',async()=>{const v=aside.querySelector<HTMLTextAreaElement>('#newUpdate')!.value.trim();if(v){const r=await supabase!.from('mangelmeldung_status_updates').insert({editorial_id:x.id,message:v,is_public:true,created_by:user?.id});if(!r.error)await editMangel(x);else aside.querySelector('#editmsg')!.textContent=r.error.message}});
 }
-\nfunction edit(x:Entry|null){
+function edit(x:Entry|null){
  editing=x?.id||null
  const news=kind==='news'
  const aside=root.querySelector<HTMLElement>('#editor')!
