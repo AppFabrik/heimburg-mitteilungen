@@ -15,7 +15,8 @@ Installierbare, mobiloptimierte PWA für die öffentlichen Bereiche **Aktuelle M
 ## Datenquellen und Abgrenzung
 
 - Dieses Projekt verwendet das eigene Supabase-Projekt **Heimburg Mitteilungen**.
-- Öffentliche, freigegebene Mängelmelder-Meldungen sollen später ausschließlich lesend aus dem bestehenden Mängelmelder eingebunden werden.
+- Neue Mängelmelder-Eingänge werden intern im Redaktionsportal gesammelt, lösen eine Push-Benachrichtigung aus und werden erst nach redaktioneller Bearbeitung als **Wichtiger Hinweis** veröffentlicht.
+- Die Veröffentlichung nutzt für manuelle Beiträge und Mängelmelder-Hinweise denselben Button und denselben optionalen Facebook-/Instagram-Schalter. WhatsApp-Texte werden als Kopiervorlage bereitgestellt.
 - Veranstaltungstermine bleiben im bestehenden Veranstaltungskalender. Sie werden hier nicht dupliziert.
 - Personenbezogene Einreicher- und interne Verwaltungsdaten werden niemals öffentlich ausgegeben.
 
@@ -55,9 +56,7 @@ Die drei separaten Mitteilungs-/Hinweisbereiche werden als unabhängige Iframes 
         title="Wichtige Hinweise aus Heimburg" loading="lazy"
         style="width:100%;height:420px;border:0;"></iframe>
 
-<iframe src="https://appfabrik.github.io/mangelmelder/public-hinweise.html"
-        title="Öffentliche Hinweise aus dem Mängelmelder" loading="lazy"
-        style="width:100%;height:520px;border:0;"></iframe>
+Mängelmelder-Hinweise erscheinen nach redaktioneller Freigabe automatisch in diesem Bereich **Wichtige Hinweise**. Ein zusätzlicher Mängelmelder-Iframe ist dafür nicht erforderlich.
 ```
 
 Der bereits bestehende Veranstaltungs-Iframe bleibt unverändert. Die Höhen können im Jimdo-HTML-Element an die tatsächliche Zahl der Einträge angepasst werden.
