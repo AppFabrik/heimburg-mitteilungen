@@ -82,12 +82,17 @@ function dashboard(news:Entry[],notices:Entry[],mangel:any[]=[]){
 }
 
 function makeWhatsappText(kind:'news'|'notice',title:string,body:string){
- const clean=body.trim();
  const greeting='Liebe Heimburgerinnen und Heimburger,';
- let content=clean.startsWith(greeting)?clean:greeting+'\n\n'+clean;
- if(kind==='notice'&&!content.includes('Wir bleiben dran'))content+='\n\nWir bleiben dran!';
- if(!content.includes('Euer Ortschaftsrat'))content+='\n\nEuer Ortschaftsrat';
- return (kind==='notice'?'⚠️ Wichtiger Hinweis ⚠️\n\n':'')+(title.trim()?title.trim()+'\n\n':'')+content+'\n\nWeitere Informationen: https://heimburg.jimdofree.com/';
+ const signature='Euer Heimburger Ortschaftsrat';
+ let content=body.trim()
+  .replace(/https?:\\/\\/(?:www\\.)?heimburg\\.jimdo\\.com\\/?/gi,'')
+  .replace(/Weitere Informationen:?\\s*$/gim,'')
+  .replace(/(?:Liebe Heimburgerinnen und Heimburger,\\s*)$/i,'')
+  .replace(/(?:Euer(?:\\s+Heimburger)?\\s+Ortschaftsrat|Euer Heimburger Ortschaftsrat)\\s*$/i,'')
+  .trim();
+ content=content.replace(/\\n{3,}/g,'\\n\\n');
+ const heading=kind==='notice'?'⚠️ *Wichtiger Hinweis*':'📢 *Aktuelle Meldung*';
+ return heading+'\\n\\n'+(title.trim()?'*'+title.trim()+'*\\n\\n':'')+greeting+'\\n\\n'+content+'\\n\\n'+signature;
 }
 async function publishMeta(table:'news_posts'|'important_notices',id:string):Promise<any>{
  const session=await supabase!.auth.getSession();
@@ -132,7 +137,7 @@ function edit(x:Entry|null){
  if(r.error){out.textContent='Speichern fehlgeschlagen: '+r.error.message;return}if(oldPath&&(removeOld||path!==oldPath))await supabase!.storage.from(bucket).remove([oldPath]);let socialMessage='';if(publish&&social){const result=await publishMeta(table,r.data.id);socialMessage=result.success?' Facebook und Instagram wurden ebenfalls veröffentlicht.':' Social Media: '+(result.error||result.message||'Veröffentlichung prüfen.')}await load();if(socialMessage)say('Beitrag im Mitteilungsportal veröffentlicht.'+socialMessage)
  }
  aside.querySelector('#draft')!.addEventListener('click',()=>void save(false))
- aside.querySelector('#copyWhatsapp')!.addEventListener('click',async()=>{const d=new FormData(form);const text=makeWhatsappText(news?'news':'notice',String(d.get('title')||''),String(d.get('teaser')||d.get('body')||''));try{await navigator.clipboard.writeText(text);say('WhatsApp-Text wurde kopiert.')}catch{say('Kopieren nicht möglich. Bitte den Text markieren und kopieren.')}})
+ aside.querySelector('#copyWhatsapp')!.addEventListener('click',async()=>{const d=new FormData(form);const text=makeWhatsappText(news?'news':'notice',String(d.get('title')||''),String(d.get('body')||''));try{await navigator.clipboard.writeText(text);say('WhatsApp-Text wurde kopiert.')}catch{say('Kopieren nicht möglich. Bitte den Text markieren und kopieren.')}})
  form.onsubmit=e=>{e.preventDefault();void save(true)}
 }
 type PublicHint = {kategorie?:string;ort?:string;beschreibung?:string;status?:string};
