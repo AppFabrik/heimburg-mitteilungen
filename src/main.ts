@@ -2,7 +2,7 @@ import './style.css'
 import { isSupabaseConfigured, setSessionPersistence, supabase } from './lib/supabase'
 import type { User } from '@supabase/supabase-js'
 
-type Entry = {id:string;title:string;teaser?:string;body:string;image_path?:string|null;priority?:number;expires_at?:string|null;status:'draft'|'published';published_at:string|null;created_at:string}
+type Entry = {id:string;title:string;teaser?:string;body:string;image_path?:string|null;priority?:number;expires_at?:string|null;social_publish?:boolean;status:'draft'|'published';published_at:string|null;created_at:string}
 const root=document.querySelector<HTMLDivElement>('#app')!
 const bucket='mitteilungen-bilder'
 const metaOwnerId='a5cb2201-1c57-437b-8f8d-16512962d1c3'
