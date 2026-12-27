@@ -51,13 +51,14 @@ function dashboard(news:Entry[],notices:Entry[],mangel:any[]=[]){
    const facebook=data.facebook,instagram=data.instagram;
    if(facebook?.connected&&instagram?.connected){
     statusLabel!.textContent='Facebook verbunden · Instagram '+String(instagram.account_name||'verbunden')+' verbunden';
-    metaButton.textContent='Meta-Verbindung erneuern';
+    metaButton.textContent='Verbunden';
+    metaButton.disabled=true;
    }else{
     statusLabel!.textContent='Meta-Verbindung noch nicht vollständig eingerichtet.';
     metaButton.textContent='Mit Meta verbinden';
+    metaButton.disabled=false;
    }
    metaButton.dataset.defaultLabel=metaButton.textContent;
-   metaButton.disabled=false;
   })().catch(error=>{
    if(statusLabel)statusLabel.textContent='Meta-Status konnte nicht geprüft werden.';
    metaButton.textContent='Meta-Status prüfen';
