@@ -38,9 +38,42 @@ async function hintKey(h:PublicHint){const raw=[h.kategorie||'',h.ort||'',h.besc
 function dashboard(news:Entry[],notices:Entry[],mangel:any[]=[]){
  const rows=kind==='news'?news:kind==='notice'?notices:mangel;
  const items=kind==='mangel'?rows.map(x=>'<article class="entry"><div><span class="status '+esc(x.status)+'">'+esc(mangelStatusLabel(x.status))+'</span><span class="muted small">Mängelmelder · '+esc(x.original_category)+' · '+esc(x.original_location)+'</span><p>'+esc(x.original_description)+'</p></div><div class="actions"><button data-mangel-edit="'+x.id+'" class="btn secondary smallbtn">Status bearbeiten</button></div></article>').join(''):rows.map(x=>'<article class="entry"><div><span class="status '+x.status+'">'+(x.status==='published'?'Veröffentlicht':'Entwurf')+'</span><span class="muted small">'+(kind==='news'?'':'Priorität '+x.priority+' · '+(x.expires_at?'bis '+date(x.expires_at):'ohne Ablaufdatum'))+'</span><h3>'+esc(x.title)+'</h3><p>'+esc(kind==='news'?x.teaser:x.body)+'</p></div><div class="actions"><button data-edit="'+x.id+'" class="btn secondary smallbtn">Bearbeiten</button><button data-toggle="'+x.id+'" data-status="'+x.status+'" class="btn smallbtn">'+(x.status==='published'?'Zurückziehen':'Freigeben')+'</button><button data-delete="'+x.id+'" class="btn danger smallbtn">Löschen</button></div></article>').join('')
- frame('<section class="dashhead"><div><p class="eyebrow">REDAKTIONSBEREICH</p><h1>Guten Tag!</h1><p>Angemeldet als <b>'+esc(user?.email)+'</b>. Alle freigeschalteten Personen haben dieselben Rechte.</p></div><div class="head-actions">'+(user?.id===metaOwnerId?'<button id="metaConnect" class="btn secondary">Meta-Konto verbinden</button>':'')+'<button id="logout" class="btn secondary">Abmelden</button></div></section><p id="msg" class="error"></p><nav class="tabs"><button data-kind="news" class="'+(kind==='news'?'active':'')+'">Aktuelle Meldungen ('+news.length+')</button><button data-kind="notice" class="'+(kind==='notice'?'active':'')+'">Wichtige Hinweise ('+notices.length+')</button><button data-kind="mangel" class="'+(kind==='mangel'?'active':'')+'">Mängelmeldungen ('+mangel.length+')</button></nav><section class="workspace"><div><div class="sectionhead"><h2>'+(kind==='news'?'Aktuelle Meldungen':kind==='notice'?'Wichtige Hinweise':'Mängelmeldungen')+'</h2><button id="new" class="btn">+ Neu erstellen</button></div><div class="entries">'+(items||'<div class="empty">Noch keine Einträge vorhanden.</div>')+'</div></div><aside id="editor" class="editor"><h2>Inhalt verwalten</h2><p>Neuen Eintrag erstellen oder einen bestehenden Eintrag bearbeiten.</p></aside></section>','Redaktion · Heimburg')
+ frame('<section class="dashhead"><div><p class="eyebrow">REDAKTIONSBEREICH</p><h1>Guten Tag!</h1><p>Angemeldet als <b>'+esc(user?.email)+'</b>. Alle freigeschalteten Personen haben dieselben Rechte.</p></div><div class="head-actions">'+(user?.id===metaOwnerId?'<span id="metaStatus" class="muted small">Meta-Status wird geprüft …</span><button id="metaConnect" class="btn secondary" disabled>Meta-Status wird geprüft …</button>':'')+'<button id="logout" class="btn secondary">Abmelden</button></div></section><p id="msg" class="error"></p><nav class="tabs"><button data-kind="news" class="'+(kind==='news'?'active':'')+'">Aktuelle Meldungen ('+news.length+')</button><button data-kind="notice" class="'+(kind==='notice'?'active':'')+'">Wichtige Hinweise ('+notices.length+')</button><button data-kind="mangel" class="'+(kind==='mangel'?'active':'')+'">Mängelmeldungen ('+mangel.length+')</button></nav><section class="workspace"><div><div class="sectionhead"><h2>'+(kind==='news'?'Aktuelle Meldungen':kind==='notice'?'Wichtige Hinweise':'Mängelmeldungen')+'</h2><button id="new" class="btn">+ Neu erstellen</button></div><div class="entries">'+(items||'<div class="empty">Noch keine Einträge vorhanden.</div>')+'</div></div><aside id="editor" class="editor"><h2>Inhalt verwalten</h2><p>Neuen Eintrag erstellen oder einen bestehenden Eintrag bearbeiten.</p></aside></section>','Redaktion · Heimburg')
  root.querySelector('#logout')!.addEventListener('click',async()=>{await supabase!.auth.signOut();user=null;auth()})
-  root.querySelector('#metaConnect')?.addEventListener('click',async()=>{const b=root.querySelector<HTMLButtonElement>('#metaConnect')!;b.disabled=true;b.textContent='Verbindung wird vorbereitet …';const session=await supabase!.auth.getSession();const response=await fetch('https://tmuabemtagsmskznuchp.supabase.co/functions/v1/meta-oauth/start',{headers:{Authorization:'Bearer '+session.data.session?.access_token,apikey:import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}});const data=await response.json();if(!response.ok||!data.url){say(data.error||'Meta-Verbindung konnte nicht gestartet werden.');b.disabled=false;b.textContent='Meta-Konto verbinden';return}window.location.assign(data.url)})
+  const metaButton=root.querySelector<HTMLButtonElement>('#metaConnect');
+ if(metaButton){
+  const statusLabel=root.querySelector<HTMLElement>('#metaStatus');
+  void (async()=>{
+   const session=await supabase!.auth.getSession();
+   const response=await fetch('https://tmuabemtagsmskznuchp.supabase.co/functions/v1/meta-oauth/status',{headers:{Authorization:'Bearer '+session.data.session?.access_token,apikey:import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}});
+   const data=await response.json();
+   if(!response.ok||!data.success)throw new Error(data.error||'Status konnte nicht geladen werden.');
+   const facebook=data.facebook,instagram=data.instagram;
+   if(facebook?.connected&&instagram?.connected){
+    statusLabel!.textContent='Facebook verbunden · Instagram '+String(instagram.account_name||'verbunden')+' verbunden';
+    metaButton.textContent='Meta-Verbindung erneuern';
+   }else{
+    statusLabel!.textContent='Meta-Verbindung noch nicht vollständig eingerichtet.';
+    metaButton.textContent='Mit Meta verbinden';
+   }
+   metaButton.dataset.defaultLabel=metaButton.textContent;
+   metaButton.disabled=false;
+  })().catch(error=>{
+   if(statusLabel)statusLabel.textContent='Meta-Status konnte nicht geprüft werden.';
+   metaButton.textContent='Meta-Status prüfen';
+   metaButton.dataset.defaultLabel=metaButton.textContent;
+   metaButton.disabled=false;
+   console.error('Meta-Verbindungsstatus:',error);
+  });
+  metaButton.addEventListener('click',async()=>{
+   metaButton.disabled=true;metaButton.textContent='Verbindung wird vorbereitet …';
+   const session=await supabase!.auth.getSession();
+   const response=await fetch('https://tmuabemtagsmskznuchp.supabase.co/functions/v1/meta-oauth/start',{headers:{Authorization:'Bearer '+session.data.session?.access_token,apikey:import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}});
+   const data=await response.json();
+   if(!response.ok||!data.url){say(data.error||'Meta-Verbindung konnte nicht gestartet werden.');metaButton.disabled=false;metaButton.textContent=metaButton.dataset.defaultLabel||'Mit Meta verbinden';return}
+   window.location.assign(data.url);
+  });
+ }
  root.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach(b=>b.onclick=()=>{kind=b.dataset.kind as 'news'|'notice'|'mangel';dashboard(news,notices,mangel)})
  root.querySelector('#new')!.addEventListener('click',()=>kind==='mangel'?say('Die Meldungen werden direkt aus dem bestehenden Mängelmelder-Feed übernommen.'):edit(null)); root.querySelectorAll<HTMLButtonElement>('[data-mangel-edit]').forEach(b=>b.onclick=()=>void editMangel(mangel.find(x=>x.id===b.dataset.mangelEdit)))
  if(kind!=='mangel')rows.forEach(x=>{root.querySelector('[data-edit="'+x.id+'"]')?.addEventListener('click',()=>edit(x));root.querySelector('[data-delete="'+x.id+'"]')?.addEventListener('click',async()=>{if(!confirm('Eintrag endgültig löschen?'))return;const r=await supabase!.from(kind==='news'?'news_posts':'important_notices').delete().eq('id',x.id);if(r.error)say(r.error.message);else await load()});root.querySelector('[data-toggle="'+x.id+'"]')?.addEventListener('click',async()=>{const status=x.status==='published'?'draft':'published';const r=await supabase!.from(kind==='news'?'news_posts':'important_notices').update({status,published_at:status==='published'?new Date().toISOString():null}).eq('id',x.id);if(r.error)say(r.error.message);else await load()})})
