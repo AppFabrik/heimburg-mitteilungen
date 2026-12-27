@@ -104,10 +104,76 @@ async function publishMeta(table:'news_posts'|'important_notices',id:string):Pro
 }
 function decodeVapidKey(value:string){const padding='='.repeat((4-value.length%4)%4);const raw=atob((value+padding).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
 async function setupPushUi(){
- const label=root.querySelector<HTMLElement>('#pushStatus');const button=root.querySelector<HTMLButtonElement>('#pushEnable');if(!label||!button)return;
- if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){label.textContent='Push auf diesem Gerät nicht verfügbar';return}
- const enable=async()=>{button.disabled=true;button.textContent='Push wird eingerichtet …';try{let permission=Notification.permission;if(permission!=='granted')permission=await Notification.requestPermission();if(permission!=='granted'){label.textContent='Push-Berechtigung wurde nicht erteilt.';button.hidden=true;return}const session=await supabase!.auth.getSession();const headers={Authorization:'Bearer '+session.data.session?.access_token,apikey:import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY};const keyResponse=await fetch('https://tmuabemtagsmskznuchp.supabase.co/functions/v1/redaktionsdienst/push-key',{headers});const keyData=await keyResponse.json();if(!keyResponse.ok||!keyData.publicKey)throw new Error(keyData.error||'Push-Schlüssel fehlt');const registration=await navigator.serviceWorker.ready;let subscription=await registration.pushManager.getSubscription();if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeVapidKey(keyData.publicKey)});const saved=await fetch('https://tmuabemtagsmskznuchp.supabase.co/functions/v1/redaktionsdienst/subscribe',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(subscription.toJSON())});const savedData=await saved.json();if(!saved.ok)throw new Error(savedData.error||'Push-Abonnement konnte nicht gespeichert werden');label.textContent='Push-Benachrichtigungen aktiv';button.hidden=true}catch(error){label.textContent=error instanceof Error?error.message:'Push konnte nicht aktiviert werden';button.disabled=false;button.textContent='Push aktivieren'}};
- if(Notification.permission==='granted'){button.hidden=true;await enable()}else if(Notification.permission==='denied'){label.textContent='Push im Browser oder auf dem Gerät blockiert';button.hidden=true}else{label.textContent='Push-Benachrichtigungen noch nicht aktiviert';button.hidden=false;button.onclick=()=>void enable()}
+ const label=root.querySelector<HTMLElement>('#pushStatus');
+ const button=root.querySelector<HTMLButtonElement>('#pushEnable');
+ if(!label||!button)return;
+ if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){
+  label.textContent='Push auf diesem Gerät nicht verfügbar';
+  button.hidden=true;
+  return;
+ }
+ const configure=async(requestPermission:boolean)=>{
+  button.disabled=true;
+  button.hidden=false;
+  button.textContent='Push wird eingerichtet …';
+  try{
+   let permission=Notification.permission;
+   if(permission!=='granted'&&requestPermission)permission=await Notification.requestPermission();
+   if(permission!=='granted'){
+    if(permission==='denied'){
+     label.textContent='Push im Browser oder auf dem Gerät blockiert';
+     button.hidden=true;
+    }else{
+     label.textContent='Push-Benachrichtigungen noch nicht aktiviert';
+     button.hidden=false;
+     button.textContent='Push aktivieren';
+     button.disabled=false;
+    }
+    return;
+   }
+   const session=await supabase!.auth.getSession();
+   const token=session.data.session?.access_token;
+   if(!token)throw new Error('Sitzung abgelaufen. Bitte erneut anmelden.');
+   const headers={Authorization:'Bearer '+token,apikey:import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY};
+   const keyResponse=await fetch('https://tmuabemtagsmskznuchp.supabase.co/functions/v1/redaktionsdienst/push-key',{headers});
+   const keyData=await keyResponse.json().catch(()=>({error:'Push-Schlüssel-Antwort ist ungültig.'}));
+   if(!keyResponse.ok||!keyData.publicKey)throw new Error(keyData.error||'Push-Schlüssel konnte nicht geladen werden.');
+   const registration=await navigator.serviceWorker.ready;
+   let subscription=await registration.pushManager.getSubscription();
+   if(!subscription){
+    subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeVapidKey(keyData.publicKey)});
+   }
+   const saved=await fetch('https://tmuabemtagsmskznuchp.supabase.co/functions/v1/redaktionsdienst/subscribe',{
+    method:'POST',
+    headers:{...headers,'Content-Type':'application/json'},
+    body:JSON.stringify(subscription.toJSON())
+   });
+   const savedData=await saved.json().catch(()=>({error:'Speichern des Push-Abonnements fehlgeschlagen.'}));
+   if(!saved.ok||!savedData.success)throw new Error(savedData.error||'Push-Abonnement konnte nicht gespeichert werden.');
+   label.textContent='Push-Benachrichtigungen aktiv · bleibt auf diesem Gerät gespeichert';
+   button.hidden=true;
+   button.disabled=false;
+  }catch(error){
+   label.textContent=error instanceof Error?error.message:'Push konnte nicht aktiviert werden.';
+   button.hidden=false;
+   button.disabled=false;
+   button.textContent=Notification.permission==='granted'?'Push erneut einrichten':'Push aktivieren';
+   console.error('Push-Einrichtung:',error);
+  }
+ };
+ if(Notification.permission==='granted'){
+  button.hidden=true;
+  await configure(false);
+ }else if(Notification.permission==='denied'){
+  label.textContent='Push im Browser oder auf dem Gerät blockiert';
+  button.hidden=true;
+ }else{
+  label.textContent='Push-Benachrichtigungen noch nicht aktiviert';
+  button.hidden=false;
+  button.disabled=false;
+  button.textContent='Push aktivieren';
+  button.onclick=()=>void configure(true);
+ }
 }
 
 function mangelStatusLabel(status:string){return status==='erledigt'?'Erledigt':status==='weitergeleitet'?'Weitergeleitet / in Bearbeitung':'Eingegangen'}
@@ -217,4 +283,4 @@ if (isStandalone) {
  const hideInstallButton = () => { const button = document.querySelector<HTMLButtonElement>('#installApp'); if (button) button.hidden = true; };
  window.addEventListener('DOMContentLoaded', hideInstallButton);
 }
-if('serviceWorker'in navigator&&import.meta.env.PROD){void navigator.serviceWorker.register('/heimburg-mitteilungen/sw.js?v=11',{scope:'/heimburg-mitteilungen/'}).then(reg=>console.info('Heimburg Mitteilungen PWA bereit:',reg.scope)).catch(err=>console.error('PWA-Service-Worker konnte nicht registriert werden:',err))}
+if('serviceWorker'in navigator&&import.meta.env.PROD){void navigator.serviceWorker.register('/heimburg-mitteilungen/sw.js?v=12',{scope:'/heimburg-mitteilungen/'}).then(reg=>console.info('Heimburg Mitteilungen PWA bereit:',reg.scope)).catch(err=>console.error('PWA-Service-Worker konnte nicht registriert werden:',err))}
