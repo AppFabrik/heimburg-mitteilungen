@@ -44,3 +44,16 @@ body{min-width:0}
 .status-explanation p{margin:6px 0 0;white-space:normal;overflow-wrap:anywhere}
 .original-report{padding:12px 0 18px;line-height:1.65;overflow-wrap:anywhere}
 @media(max-width:420px){.progress-step small{font-size:9px}}
+
+
+/* Meta-Verbindung und Social-Media-Schalter */
+.head-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 13px;background:#f4f6f1;border:1px solid #dfe6dc;border-radius:11px;font-size:13px;font-weight:650;color:#294638}
+.switch{position:relative;display:inline-flex;flex:0 0 auto;width:46px;height:26px}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch-track{position:absolute;inset:0;border-radius:20px;background:#b9c1b9;transition:background .18s;cursor:pointer}
+.switch-track:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:white;border-radius:50%;box-shadow:0 1px 3px #0003;transition:transform .18s}
+.switch input:checked+.switch-track{background:#26764b}
+.switch input:checked+.switch-track:before{transform:translateX(20px)}
+.switch input:focus-visible+.switch-track{outline:3px solid #d5a94c;outline-offset:2px}
+@media(max-width:600px){.head-actions{width:100%;justify-content:flex-start}.head-actions .btn{font-size:11px;padding:9px 11px}}
