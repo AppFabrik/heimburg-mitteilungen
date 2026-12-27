@@ -88,11 +88,13 @@ function makeWhatsappText(kind:'news'|'notice',title:string,body:string){
   .replace(/https?:\/\/(?:www\.)?heimburg\.jimdo\.com\/?/gi,'')
   .replace(/Weitere Informationen:?\s*$/gim,'')
   .replace(/(?:Liebe Heimburgerinnen und Heimburger,\s*)$/i,'')
+  .replace(/(?:Wir bleiben dran!?[\s.!]*)$/i,'')
   .replace(/(?:Euer(?:\s+Heimburger)?\s+Ortschaftsrat)\s*$/i,'')
   .trim();
  content=content.replace(/\n{3,}/g,'\n\n');
  const heading=kind==='notice'?'⚠️ *Wichtiger Hinweis*':'📢 *Aktuelle Meldung*';
- return heading+'\n\n'+(title.trim()?'*'+title.trim()+'*\n\n':'')+greeting+'\n\n'+content+'\n\n'+signature;
+ const closing=kind==='notice'?'\n\nWir bleiben dran\n\n'+signature:'\n\n'+signature;
+ return heading+'\n\n'+(title.trim()?'*'+title.trim()+'*\n\n':'')+greeting+'\n\n'+content+closing;
 }
 async function publishMeta(table:'news_posts'|'important_notices',id:string):Promise<any>{
  const session=await supabase!.auth.getSession();
