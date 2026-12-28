@@ -150,7 +150,7 @@ async function setupPushUi(){
    });
    const savedData=await saved.json().catch(()=>({error:'Speichern des Push-Abonnements fehlgeschlagen.'}));
    if(!saved.ok||!savedData.success)throw new Error(savedData.error||'Push-Abonnement konnte nicht gespeichert werden.');
-   label.textContent='Push-Benachrichtigungen aktiv · bleibt auf diesem Gerät gespeichert';
+   label.textContent='Push auf diesem Gerät aktiviert und gespeichert';
    button.hidden=true;
    button.disabled=false;
   }catch(error){
